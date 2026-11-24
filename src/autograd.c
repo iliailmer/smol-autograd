@@ -1,6 +1,7 @@
 #include "autograd.h"
 #include <math.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -84,6 +85,15 @@ void add(Parameter *a, Parameter *b, Parameter *output) {
   output->backward = add_backward;
 }
 
+static void pow_backward(Parameter *p) {
+  size_t n = param_size(p);
+  float e = p->exponent;
+  for (size_t i = 0; i < n; i++) {
+    float data = p->inputs[0]->data[i];
+    p->inputs[0]->grad[i] += e * pow(data, e - 1.0f) * p->grad[i];
+  }
+}
+
 void pow_(Parameter *a, float b, Parameter *output) {
   size_t n = param_size(output);
   for (size_t i = 0; i < n; i++)
@@ -93,7 +103,7 @@ void pow_(Parameter *a, float b, Parameter *output) {
   output->exponent = b;
   output->n_inputs = 1;
   output->op = op_pow;
-  output->backward = add_backward;
+  output->backward = pow_backward;
 }
 
 static void sub_backward(Parameter *p) {
@@ -254,7 +264,7 @@ void dyn_array_init(dyn_array *da) {
   da->cap = 1;
   da->len = 0;
   da->params = (Parameter **)malloc(da->cap * sizeof(Parameter *));
-};
+}
 
 void dyn_array_free(dyn_array *da) { free(da->params); }
 
@@ -283,16 +293,37 @@ void topo_sort(Parameter *p, dyn_array *topo) {
   dyn_array_append(topo, p);
 }
 
-void backward(dyn_array *topo) {
+void unvisit(Parameter *p) {
+  if (!p->visited)
+    return;
+  p->visited = 0;
+  for (int i = 0; i < p->n_inputs; i++) {
+    unvisit(p->inputs[i]);
+  }
+}
+
+void backward(Parameter *p, dyn_array *topo) {
+  topo_sort(p, topo);
   if (topo->len == 0)
     return;
   size_t n = param_size(topo->params[topo->len - 1]);
   for (size_t i = 0; i < n; i++)
     topo->params[topo->len - 1]->grad[i] = 1.0f;
   for (int i = (int)topo->len - 1; i >= 0; i--) {
-    Parameter *p = topo->params[i];
-    if (p->backward != NULL)
-      p->backward(p);
+    Parameter *_p = topo->params[i];
+    if (_p->backward != NULL)
+      _p->backward(_p);
+  }
+  unvisit(p);
+}
+
+void zero_grad_full(dyn_array *topo) {
+  for (size_t node_idx = 0; node_idx < topo->len; node_idx++) {
+    Parameter *_p = topo->params[node_idx];
+    size_t n = param_size(_p);
+    for (size_t i = 0; i < n; i++) {
+      _p->grad[i] = 0.0f;
+    }
   }
 }
 

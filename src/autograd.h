@@ -59,9 +59,10 @@ void matmul(Parameter *a, Parameter *b, Parameter *output);
 void pow_(Parameter *a, float b, Parameter *output);
 // gradients
 void zero_grad(Parameter *p);
+void zero_grad_full(dyn_array *topo);
 
 // graph
 void topo_sort(Parameter *p, dyn_array *topo);
-void backward(dyn_array *topo);
+void backward(Parameter *p, dyn_array *topo);
 
 #endif

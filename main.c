@@ -24,8 +24,8 @@ static void example_scalar() {
   f->grad[0] = 1.0f;
   dyn_array *topo = malloc(sizeof(dyn_array));
   dyn_array_init(topo);
-  topo_sort(f, topo);
-  backward(topo);
+  backward(f, topo);
+  zero_grad(f);
   printf("\n-- graph after backward --\n");
   print_graph(f);
   printf("\nexpected: f=1.00  da=2.50  db=0.50\n");
@@ -69,8 +69,7 @@ static void example_matmul(size_t n) {
     c->grad[i] = 1.0f;
   dyn_array *topo = malloc(sizeof(dyn_array));
   dyn_array_init(topo);
-  topo_sort(c, topo);
-  backward(topo);
+  backward(c, topo);
 
   printf("\n-- C (forward) --\n");
   print_parameter(c);
